@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tier榜后台管理系统</title>
+<style>
+    /* ================= 核心样式 (CSS) ================= */
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #051018; color: #eef8ff; padding: 20px; }
+    .container { max-width: 960px; margin: 0 auto; }
+    h2, h3 { color: #40e8ff; margin-bottom: 16px; }
+    
+    /* 顶部导航 */
+    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; background: rgba(0, 150, 170, 0.1); padding: 15px; border-radius: 12px; border: 1px solid #00acc1; }
+    .who { font-size: 14px; }
+    .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; margin-left: 6px; vertical-align: middle; font-weight: bold; }
+    .badge.super { background: #ffd700; color: #3a2c00; }
+    .badge.admin { background: #00acc1; color: #021a20; }
+    .badge.ban { background: #ff5252; color: #fff; }
+    .badge.ok { background: #42d978; color: #03240f; }
+    .nav a { color: #40e8ff; text-decoration: none; margin-left: 14px; padding: 6px 10px; border-radius: 6px; border: 1px solid transparent; cursor: pointer; font-size: 14px; transition: 0.2s;}
+    .nav a:hover { background: rgba(0, 172, 193, 0.1); }
+    .nav a.on { background: rgba(0, 172, 193, 0.2); border-color: #00acc1; font-weight: bold;}
+
+    /* 卡片与表单 */
+    .box { background: rgba(0, 150, 170, 0.12); padding: 20px; border-radius: 14px; border: 1px solid #00acc1; margin-bottom: 24px; }
+    input, select { padding: 10px; background: #041016; border: 1px solid #007991; border-radius: 7px; color: #fff; margin: 6px 0; width: 100%; outline: none; transition: 0.2s;}
+    input:focus, select:focus { border-color: #40e8ff; box-shadow: 0 0 5px rgba(64, 232, 255, 0.3); }
+    input[type="checkbox"] { width: auto; margin-right: 6px; vertical-align: middle;}
+    button { padding: 9px 14px; background: #00acc1; border: none; border-radius: 7px; color: #021a20; font-weight: bold; cursor: pointer; margin: 4px 4px 4px 0; transition: 0.2s; }
+    button:hover { background: #40e8ff; transform: translateY(-1px); }
+    button.danger { background: #ff5252; color: #fff; }
+    button.danger:hover { background: #ff7c7c; }
+    button:disabled { background: #555; color: #999; cursor: not-allowed; transform: none; }
+    .msg { background: #004b58; padding: 10px; border-radius: 8px; text-align: center; margin-bottom: 16px; color: #7cf9ff; display: none; }
+    .err { background: #5a1b1b; padding: 10px; border-radius: 8px; text-align: center; margin-bottom: 16px; color: #ffb3b3; display: none; }
+    
+    /* 表格 */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; background: rgba(0,20,30,0.4); border-radius: 12px; overflow: hidden; white-space: nowrap;}
+    th, td { padding: 12px; border-bottom: 1px solid #003944; text-align: center; font-size: 14px; }
+    th { color: #40e8ff; background: rgba(0, 172, 193, 0.05); }
+    tr:hover { background: rgba(0, 172, 193, 0.05); }
+    .row-admin { background: rgba(255, 82, 82, 0.1); }
+    .row-admin:hover { background: rgba(255, 82, 82, 0.2); }
+
+    /* 账号管理卡片 */
+    .user-card { border: 1px solid #00505e; border-radius: 12px; padding: 14px; margin-bottom: 14px; background: rgba(0, 150, 170, 0.06); }
+    .uc-head { margin-bottom: 10px; }
+    .uc-body { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .uc-body .action-group { display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.2); padding: 6px 10px; border-radius: 8px; flex-wrap: wrap;}
+    .uc-body input[type="text"] { width: 140px; margin: 0; padding: 6px; }
+
+    /* 登录页 */
+    #login-view { max-width: 400px; margin: 60px auto; background: rgba(0, 150, 170, 0.12); padding: 30px; border-radius: 16px; border: 1px solid #00acc1; box-shadow: 0 10px 30px rgba(0,0,0,0.5);}
+    #login-view h2 { text-align: center; margin-bottom: 25px; }
+    #login-view button { width: 100%; padding: 12px; font-size: 16px; margin-top: 10px; }
+    
+    .hidden { display: none !important; }
+    .hint { font-size: 13px; opacity: 0.6; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<!-- ================= 登录页 ================= -->
+<div id="login-view">
+    <h2>🔐 Tier榜后台登录</h2>
+    <div id="login-err" class="err"></div>
+    <input type="text" id="login-user" placeholder="管理员账号" autocomplete="off">
+    <input type="password" id="login-pass" placeholder="密码">
+    <button onclick="doLogin()">登 录</button>
+    <p style="text-align: center; margin-top: 15px; font-size: 13px; opacity: 0.6;">仅管理员 / 超级管理员可进入</p>
+</div>
+
+<!-- ================= 后台管理页 ================= -->
+<div id="admin-view" class="container hidden">
+    <!-- 顶部栏 -->
+    <div class="topbar">
+        <div class="who" id="user-info"></div>
+        <div class="nav" id="nav-bar">
+            <a onclick="switchPage('list')" id="nav-list" class="on">榜单管理</a>
+            <a onclick="switchPage('logs')" id="nav-logs">操作日志</a>
+            <a onclick="switchPage('users')" id="nav-users" class="hidden">账号管理</a>
+            <a onclick="doLogout()" style="color:#ff7c7c">🚪退出</a>
+        </div>
+    </div>
+
+    <!-- 全局提示 -->
+    <div id="global-msg" class="msg"></div>
+    <div id="global-err" class="err"></div>
+
+    <!-- 视图 1：榜单管理 -->
+    <div id="page-list">
+        <div class="box">
+            <h3 id="form-title">新增玩家</h3>
+            <form onsubmit="savePlayer(event)">
+                <input type="hidden" id="p-id" value="0">
+                <input type="text" id="p-name" placeholder="玩家ID" required>
+                <input type="text" id="p-tier" placeholder="段位（S+,S,A,B,C）" required>
+                <input type="number" id="p-score" placeholder="分数" required>
+                <input type="text" id="p-region" placeholder="赛区" required>
+                <button type="submit">保存</button>
+                <button type="button" onclick="resetPlayerForm()" id="btn-cancel-edit" class="hidden" style="background:#666;color:#fff">取消</button>
+            </form>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>ID</th><th>玩家</th><th>段位</th><th>分数</th><th>赛区</th><th>创建者</th><th>操作</th></tr>
+                </thead>
+                <tbody id="player-list"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 视图 2：操作日志 -->
+    <div id="page-logs" class="hidden">
+        <h2>📜 操作日志</h2>
+        <p class="hint">红色行为管理员变更（角色/封禁/权限修改）</p>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>时间</th><th>操作人</th><th>类型</th><th>对象</th><th>详情</th></tr></thead>
+                <tbody id="log-list"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 视图 3：账号管理 (仅超管可见) -->
+    <div id="page-users" class="hidden">
+        <h2>👥 账号管理</h2>
+        <p class="hint">只有超级管理员才能修改管理员权限。被封禁的账号将无法登录，已登录的会被强制踢出。</p>
+        <div class="box">
+            <h3>➕ 新增账号</h3>
+            <div class="uc-body" style="background:transparent;padding:0;">
+                <input type="text" id="new-u-name" placeholder="账号">
+                <input type="text" id="new-u-pass" placeholder="密码（至少6位）">
+                <select id="new-u-role">
+                    <option value="admin">管理员</option>
+                    <option value="super">超级管理员</option>
+                </select>
+                <label><input type="checkbox" id="new-u-edit"> 可编辑他人</label>
+                <button onclick="addUser()">创建</button>
+            </div>
+        </div>
+        <div id="user-list"></div>
+    </div>
+</div>
+
+<!-- ================= 交互逻辑 (JS) ================= -->
+<script>
+// 本地存储工具
+const DB = {
+    get: (key, def) => JSON.parse(localStorage.getItem('mc_tier_' + key)) || def,
+    set: (key, val) => localStorage.setItem('mc_tier_' + key, JSON.stringify(val))
+};
+
+// 初始化默认数据 (如果你之前打开过，数据会保留)
+if (!DB.get('users', null)) {
+    DB.set('users', [{ id: 1, username: 'super', pass: 'tier666', role: 'super', can_edit_others: true, banned: false }]);
+}
+if (!DB.get('players', null)) {
+    DB.set('players', [
+        { id: 1, name: 'Steve', tier: 'S+', score: 987, region: '国服', owner: 0, owner_name: '系统' },
+        { id: 2, name: 'Alex', tier: 'S', score: 921, region: '国服', owner: 0, owner_name: '系统' }
+    ]);
+}
+if (!DB.get('logs', null)) DB.set('logs', []);
+if (!DB.get('session', null)) DB.set('session', 0);
+
+let currentUser = null;
+
+// ================= 1. 登录与认证 =================
+function doLogin() {
+    const u = document.getElementById('login-user').value.trim();
+    const p = document.getElementById('login-pass').value;
+    const users = DB.get('users', []);
+    const found = users.find(x => x.username === u && x.pass === p);
+
+    if (!found) return showMsg('login-err', '用户名或密码错误');
+    if (found.banned) return showMsg('login-err', '该账号已被永久封禁，请联系超管');
+    if (found.role !== 'admin' && found.role !== 'super') return showMsg('login-err', '非管理员无法进入');
+
+    DB.set('session', found.id);
+    checkSession();
+}
+
+// 检查登录状态与封禁状态
+function checkSession() {
+    const uid = DB.get('session', 0);
+    const users = DB.get('users', []);
+    currentUser = users.find(x => x.id === uid);
+
+    // 如果账号被删或被封禁，强制踢出
+    if (currentUser && currentUser.banned) {
+        doLogout('您的账号已被封禁，已被强制退出');
+        return;
+    }
+
+    if (currentUser) {
+        document.getElementById('login-view').classList.add('hidden');
+        document.getElementById('admin-view').classList.remove('hidden');
+        renderUserInfo();
+        switchPage('list');
+    } else {
+        document.getElementById('login-view').classList.remove('hidden');
+        document.getElementById('admin-view').classList.add('hidden');
+    }
+}
+
+function doLogout(msg = '') {
+    DB.set('session', 0);
+    currentUser = null;
+    document.getElementById('login-pass').value = '';
+    checkSession();
+    if (msg) alert(msg);
+}
+
+// ================= 2. 界面渲染 =================
+function renderUserInfo() {
+    const badge = currentUser.role === 'super' ? '<span class="badge super">超级管理员</span>' : '<span class="badge admin">管理员</span>';
+    let extra = '';
+    if (currentUser.role !== 'super' && !currentUser.can_edit_others) {
+        extra = '<span style="font-size:12px;opacity:0.6;margin-left:6px;">(无编辑他人权限)</span>';
+    }
+    document.getElementById('user-info').innerHTML = `👤 <b>${currentUser.username}</b> ${badge} ${extra}`;
+    
+    // 只有超管能看账号管理
+    if (currentUser.role === 'super') {
+        document.getElementById('nav-users').classList.remove('hidden');
+    } else {
+        document.getElementById('nav-users').classList.add('hidden');
+    }
+}
+
+function switchPage(page) {
+    document.querySelectorAll('.nav a').forEach(a => a.classList.remove('on'));
+    document.getElementById('nav-' + page).classList.add('on');
+    
+    document.getElementById('page-list').classList.add('hidden');
+    document.getElementById('page-logs').classList.add('hidden');
+    document.getElementById('page-users').classList.add('hidden');
+    
+    document.getElementById('page-' + page).classList.remove('hidden');
+    hideMsg();
+
+    if (page === 'list') renderPlayers();
+    if (page === 'logs') renderLogs();
+    if (page === 'users') renderUsers();
+}
+
+// ================= 3. 榜单管理 =================
+function renderPlayers() {
+    const players = DB.get('players', []);
+    let html = '';
+    players.forEach(p => {
+        // 权限判断：超管 / 自己创建的 / 有编辑他人权限
+        const canEdit = currentUser.role === 'super' || p.owner === 0 || p.owner === currentUser.id || currentUser.can_edit_others;
+        
+        html += `<tr>
+            <td>${p.id}</td>
+            <td>${p.name}</td>
+            <td>${p.tier}</td>
+            <td>${p.score}</td>
+            <td>${p.region}</td>
+            <td>${p.owner_name || '—'}</td>
+            <td>`;
+        if (canEdit) {
+            html += `<button onclick="editPlayer(${p.id})">编辑</button> 
+                     <button onclick="delPlayer(${p.id})" class="danger">删除</button>`;
+        } else {
+            html += `<span style="opacity:0.5">无权限</span>`;
+        }
+        html += `</td></tr>`;
+    });
+    document.getElementById('player-list').innerHTML = html;
+}
+
+function savePlayer(e) {
+    e.preventDefault();
+    const id = parseInt(document.getElementById('p-id').value);
+    const name = document.getElementById('p-name').value;
+    const tier = document.getElementById('p-tier').value;
+    const score = parseInt(document.getElementById('p-score').value);
+    const region = document.getElementById('p-region').value;
+
+    let players = DB.get('players', []);
+    
+    if (id > 0) {
+        // 编辑
+        let p = players.find(x => x.id === id);
+        p.name = name; p.tier = tier; p.score = score; p.region = region;
+        addLog('player_edit', `编辑玩家 ${name}（ID:${id}）`, name);
+        showMsg('global-msg', '✅ 保存成功');
+    } else {
+        // 新增
+        let maxId = players.length > 0 ? Math.max(...players.map(x => x.id)) : 0;
+        players.push({
+            id: maxId + 1, name, tier, score, region,
+            owner: currentUser.id, owner_name: currentUser.username
+        });
+        addLog('player_add', `新增玩家 ${name}`, name);
+        showMsg('global-msg', '✅ 保存成功');
+    }
+    
+    DB.set('players', players);
+    resetPlayerForm();
+    renderPlayers();
+}
+
+function editPlayer(id) {
+    const p = DB.get('players', []).find(x => x.id === id);
+    document.getElementById('p-id').value = p.id;
+    document.getElementById('p-name').value = p.name;
+    document.getElementById('p-tier').value = p.tier;
+    document.getElementById('p-score').value = p.score;
+    document.getElementById('p-region').value = p.region;
+    
+    document.getElementById('form-title').innerText = "编辑玩家";
+    document.getElementById('btn-cancel-edit').classList.remove('hidden');
+}
+
+function delPlayer(id) {
+    if (!confirm('确定删除该玩家？')) return;
+    let players = DB.get('players', []).filter(x => x.id !== id);
+    DB.set('players', players);
+    addLog('player_del', `删除玩家 ID:${id}`);
+    showMsg('global-msg', '🗑️ 删除成功');
+    renderPlayers();
+}
+
+function resetPlayerForm() {
+    document.getElementById('p-id').value = 0;
+    document.getElementById('p-name').value = '';
+    document.getElementById('p-tier').value = '';
+    document.getElementById('p-score').value = '';
+    document.getElementById('p-region').value = '';
+    document.getElementById('form-title').innerText = "新增玩家";
+    document.getElementById('btn-cancel-edit').classList.add('hidden');
+}
+
+// ================= 4. 操作日志 =================
+const ADMIN_ACTIONS = ['role_change', 'perm_change', 'ban', 'unban', 'user_add', 'user_del', 'pwd_reset'];
+
+function addLog(action, detail, target = '') {
+    let logs = DB.get('logs', []);
+    let maxId = logs.length > 0 ? Math.max(...logs.map(x => x.id)) : 0;
+    
+    logs.unshift({ // 插到最前面
+        id: maxId + 1,
+        time: new Date().toLocaleString('zh-CN', { hour12: false }),
+        operator: currentUser ? currentUser.username : '系统',
+        action: action,
+        target: target,
+        detail: detail
+    });
+    DB.set('logs', logs);
+}
+
+function renderLogs() {
+    let logs = DB.get('logs', []);
+    let html = '';
+    logs.forEach(l => {
+        const isAdmin = ADMIN_ACTIONS.includes(l.action);
+        const label = getActionLabel(l.action);
+        html += `<tr class="${isAdmin ? 'row-admin' : ''}">
+            <td>${l.time}</td>
+            <td>${l.operator}</td>
+            <td>${isAdmin ? '⚠️ ' : ''}${label}</td>
+            <td>${l.target}</td>
+            <td style="text-align:left">${l.detail}</td>
+        </tr>`;
+    });
+    document.getElementById('log-list').innerHTML = html || '<tr><td colspan="5">暂无日志</td></tr>';
+}
+
+function getActionLabel(a) {
+    const map = {
+        'player_add': '新增玩家', 'player_edit': '编辑玩家', 'player_del': '删除玩家',
+        'role_change': '角色变更', 'perm_change': '权限变更', 'ban': '封禁账号',
+        'unban': '解封账号', 'user_add': '新增账号', 'user_del': '删除账号', 'pwd_reset': '重置密码'
+    };
+    return map[a] || a;
+}
+
+// ================= 5. 账号管理 (仅超管) =================
+function renderUsers() {
+    if (currentUser.role !== 'super') return;
+    let users = DB.get('users', []);
+    let html = '';
+    
+    users.forEach(u => {
+        const isMe = u.id === currentUser.id;
+        const isLastSuper = u.role === 'super' && users.filter(x => x.role === 'super').length <= 1;
+        
+        html += `<div class="user-card">
+            <div class="uc-head">
+                <b>${u.username}</b>
+                <span class="badge ${u.role === 'super' ? 'super' : 'admin'}">${u.role === 'super' ? '超级管理员' : '管理员'}</span>
+                ${u.banned ? '<span class="badge ban">已封禁</span>' : ''}
+                ${u.can_edit_others ? '<span class="badge ok">可编辑他人</span>' : ''}
+            </div>
+            <div class="uc-body">
+                <div class="action-group">
+                    角色：
+                    <select onchange="changeRole(${u.id}, this.value)" ${isMe || isLastSuper ? 'disabled' : ''}>
+                        <option value="admin" ${u.role==='admin'?'selected':''}>管理员</option>
+                        <option value="super" ${u.role==='super'?'selected':''}>超级管理员</option>
+                    </select>
+                </div>
+                <div class="action-group">
+                    <label><input type="checkbox" onchange="changePerm(${u.id}, this.checked)" ${u.can_edit_others?'checked':''} ${u.role==='super'?'disabled':''}> 可编辑他人</label>
+                </div>
+                <div class="action-group">
+                    <input type="text" id="np-${u.id}" placeholder="新密码">
+                    <button onclick="resetPass(${u.id})">重置</button>
+                </div>`;
+                
+        if (!isMe && u.role !== 'super') {
+            html += `<div class="action-group">`;
+            if (u.banned) {
+                html += `<button onclick="banUser(${u.id}, false)">✅ 解封</button>`;
+            } else {
+                html += `<button onclick="banUser(${u.id}, true)" class="danger">🚫 永久封禁</button>`;
+            }
+            html += `<button onclick="delUser(${u.id})" class="danger">🗑 删除</button></div>`;
+        }
+        html += `</div></div>`;
+    });
+    document.getElementById('user-list').innerHTML = html;
+}
+
+function addUser() {
+    const n = document.getElementById('new-u-name').value.trim();
+    const p = document.getElementById('new-u-pass').value;
+    const r = document.getElementById('new-u-role').value;
+    const e = document.getElementById('new-u-edit').checked;
+
+    if (!n || p.length < 6) return showMsg('global-err', '账号不能为空，密码至少6位');
+    
+    let users = DB.get('users', []);
+    if (users.find(x => x.username === n)) return showMsg('global-err', '该账号已存在');
+
+    let maxId = users.length > 0 ? Math.max(...users.map(x => x.id)) : 0;
+    users.push({ id: maxId + 1, username: n, pass: p, role: r, can_edit_others: e, banned: false });
+    DB.set('users', users);
+    
+    addLog('user_add', `新增账号 ${n}，角色 ${r}`, n);
+    showMsg('global-msg', `✅ 账号 ${n} 创建成功`);
+    
+    document.getElementById('new-u-name').value = '';
+    document.getElementById('new-u-pass').value = '';
+    renderUsers();
+}
+
+function changeRole(id, role) {
+    let users = DB.get('users', []);
+    let u = users.find(x => x.id === id);
+    let oldRole = u.role;
+    u.role = role;
+    if (role === 'super') u.can_edit_others = true;
+    
+    DB.set('users', users);
+    addLog('role_change', `角色从 ${oldRole} 变更为 ${role}`, u.username);
+    showMsg('global-msg', `✅ 已修改 ${u.username} 的角色`);
+    renderUsers();
+}
+
+function changePerm(id, val) {
+    let users = DB.get('users', []);
+    let u = users.find(x => x.id === id);
+    u.can_edit_others = val;
+    
+    DB.set('users', users);
+    addLog('perm_change', `“编辑他人条目”权限变更为 ${val ? '开启' : '关闭'}`, u.username);
+    showMsg('global-msg', `✅ 已修改 ${u.username} 的权限`);
+}
+
+function resetPass(id) {
+    const np = document.getElementById('np-' + id).value;
+    if (np.length < 6) return showMsg('global-err', '新密码至少 6 位');
+    
+    let users = DB.get('users', []);
+    let u = users.find(x => x.id === id);
+    u.pass = np;
+    
+    DB.set('users', users);
+    addLog('pwd_reset', `重置账号密码`, u.username);
+    showMsg('global-msg', `✅ 账号 ${u.username} 的密码已重置`);
+    document.getElementById('np-' + id).value = '';
+}
+
+function banUser(id, isBan) {
+    if (isBan && !confirm('封禁后该账号将永远无法访问系统，确定？')) return;
+    let users = DB.get('users', []);
+    let u = users.find(x => x.id === id);
+    u.banned = isBan;
+    
+    DB.set('users', users);
+    addLog(isBan ? 'ban' : 'unban', `${isBan ? '封禁' : '解封'}账号`, u.username);
+    showMsg('global-msg', isBan ? '🚫 已永久封禁' : '✅ 已解封');
+    renderUsers();
+}
+
+function delUser(id) {
+    if (!confirm('确定删除该账号？')) return;
+    let users = DB.get('users', []).filter(x => x.id !== id);
+    DB.set('users', users);
+    
+    const uName = DB.get('users', []).find(x => x.id === id)?.username || '未知';
+    addLog('user_del', `删除账号`, uName);
+    showMsg('global-msg', '🗑️ 已删除账号');
+    renderUsers();
+}
+
+// ================= 提示框控制 =================
+function showMsg(id, text) {
+    const el = document.getElementById(id);
+    el.innerText = text;
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 3000);
+}
+function hideMsg() {
+    document.querySelectorAll('.msg, .err').forEach(el => el.style.display = 'none');
+}
+
+// 页面加载时检查登录状态
+window.onload = checkSession;
+</script>
+</body>
+</html>
